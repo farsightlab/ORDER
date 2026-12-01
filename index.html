@@ -1,0 +1,1339 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ORDER — The Clock Is the Label: Learning Procedural Representations from Instructional Video</title>
+  <meta name="description" content="ORDER post-trains pretrained visual encoders for procedural understanding using only the relative time of each window in its video: no step names, no step labels, no temporal boundaries." />
+  <meta name="author" content="Luigi Seminara, Hai Nguyen-Truong, Antonino Furnari, Lorenzo Torresani" />
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png" />
+  <link rel="apple-touch-icon" href="./assets/favicon-180.png" />
+  <meta name="theme-color" content="#2563eb" />
+
+  <link rel="canonical" href="https://farsightlab.github.io/ORDER/" />
+
+  <!-- Social cards -->
+  <meta property="og:url" content="https://farsightlab.github.io/ORDER/" />
+  <meta property="og:site_name" content="ORDER" />
+  <meta property="og:image" content="https://farsightlab.github.io/ORDER/assets/video_poster.jpg" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="720" />
+  <meta property="og:image:alt" content="ORDER: The Clock Is the Label" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="The Clock Is the Label: Learning Procedural Representations from Instructional Video" />
+  <meta property="og:description" content="Relative time within a video is enough supervision to post-train visual encoders for procedural understanding, without naming the steps." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="The Clock Is the Label: Learning Procedural Representations from Instructional Video" />
+  <meta name="twitter:description" content="Relative time within a video is enough supervision to post-train visual encoders for procedural understanding, without naming the steps." />
+  <meta name="twitter:image" content="https://farsightlab.github.io/ORDER/assets/video_poster.jpg" />
+
+  <!-- Scholar metadata -->
+  <meta name="citation_title" content="The Clock Is the Label: Learning Procedural Representations from Instructional Video" />
+  <meta name="citation_author" content="Seminara, Luigi" />
+  <meta name="citation_author" content="Nguyen-Truong, Hai" />
+  <meta name="citation_author" content="Furnari, Antonino" />
+  <meta name="citation_author" content="Torresani, Lorenzo" />
+  <meta name="citation_publication_date" content="2026" />
+
+  <!-- Bulma -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Noto+Sans:wght@400;600;700&family=Castoro&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg: #ffffff;
+      --text: #0b1020;
+      --muted: rgba(11,16,32,0.72);
+      --muted2: rgba(11,16,32,0.55);
+      --line: rgba(11,16,32,0.10);
+      --panel: rgba(11,16,32,0.03);
+      --accent: #2563eb;   /* blue */
+      --accent2: #7c3aed;  /* purple */
+      --shadow: 0 10px 30px rgba(2,6,23,0.08);
+    }
+
+    html, body{
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Noto Sans", system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      scroll-behavior: smooth;
+    }
+
+    /* Avoid anchor jumps hiding headings under sticky navbar */
+    section[id]{
+      scroll-margin-top: 92px;
+    }
+
+    /* -----------------------------
+       INTRO (clock-style loader)
+    ------------------------------ */
+    #intro{
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(1200px 600px at 50% 30%, #0b1530 0%, #020617 70%);
+      display: grid;
+      place-items: center;
+      z-index: 9999;
+      cursor: pointer;
+      animation: introFadeOut 0.9s ease forwards;
+      animation-delay: 4.5s;
+    }
+    .clock-card{
+      width: min(560px, 88vw);
+      text-align: left;
+      padding: 26px 30px 26px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.10);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 30px 80px rgba(0,0,0,0.45);
+    }
+    .clock-head{
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      opacity: 0;
+      transform: translateY(-6px);
+      animation: headIn 0.6s ease forwards;
+      animation-delay: 0.1s;
+    }
+    .clock-badge{
+      width: 38px; height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #38bdf8, #7c3aed);
+      display: grid; place-items: center;
+      box-shadow: 0 8px 22px rgba(56,189,248,0.35);
+    }
+    .clock-badge svg{ width: 22px; height: 22px; }
+    .clock-badge .hand{
+      transform-origin: 12px 12px;
+      transition: transform 0.36s cubic-bezier(.3,1.5,.5,1);
+    }
+    .clock-title{
+      font-family: "Google Sans", "Noto Sans", sans-serif;
+      font-weight: 900;
+      letter-spacing: 0.16em;
+      font-size: 1.55rem;
+      color: #fff;
+    }
+    .clock-sub{
+      color: rgba(255,255,255,0.65);
+      font-family: "Castoro", serif;
+      font-size: 0.92rem;
+      margin-top: 2px;
+    }
+    .exec-row{
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      opacity: 0;
+      transform: translateY(6px);
+      animation: stepIn 0.45s ease forwards;
+    }
+    .exec-row.a{ animation-delay: 0.45s; }
+    .exec-row.b{ animation-delay: 0.60s; }
+    .exec-row .who{
+      flex: 0 0 94px;
+      color: rgba(255,255,255,0.62);
+      font-size: 0.86rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .bins{
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 5px;
+    }
+    .bins span{
+      height: 30px;
+      border-radius: 7px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      transition: background 0.3s ease, border-color 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    .bins span.on{
+      background: var(--c);
+      border-color: transparent;
+    }
+    .bins span.now{
+      transform: translateY(-2px) scale(1.05);
+      box-shadow: 0 0 0 3px rgba(255,255,255,0.20), 0 8px 18px rgba(0,0,0,0.35);
+    }
+    .same-clock{
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 7px 0;
+      opacity: 0;
+      animation: stepIn 0.45s ease forwards;
+      animation-delay: 0.75s;
+    }
+    .same-clock .who{ flex: 0 0 94px; }
+    .same-clock .links{
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 5px;
+      height: 16px;
+    }
+    .same-clock .links i{
+      justify-self: center;
+      width: 2px; height: 100%;
+      border-radius: 2px;
+      background: rgba(255,255,255,0.10);
+      transition: background 0.3s ease;
+    }
+    .same-clock .links i.on{ background: var(--c); }
+    .clock-read{
+      margin-top: 18px;
+      padding: 9px 12px;
+      border-left: 3px solid #38bdf8;
+      background: rgba(56,189,248,0.08);
+      border-radius: 0 8px 8px 0;
+      color: rgba(255,255,255,0.88);
+      font-size: 0.95rem;
+      opacity: 0;
+      transform: translateX(-8px);
+      animation: stepIn 0.5s ease forwards;
+      animation-delay: 0.9s;
+      font-variant-numeric: tabular-nums;
+    }
+    .clock-read b{ color: #fff; font-weight: 800; }
+    .clock-read .caret{
+      display: inline-block;
+      width: 7px; height: 1.05em;
+      background: rgba(255,255,255,0.85);
+      vertical-align: -2px;
+      margin-left: 3px;
+      animation: blink 1s steps(2,start) infinite;
+    }
+
+    @keyframes stepIn{ to{ opacity:1; transform:translateY(0) translateX(0);} }
+    @keyframes headIn{ to{ opacity:1; transform:translateY(0);} }
+    @keyframes blink{ 50%{ opacity:0; } }
+    @keyframes introFadeOut{ to{ opacity:0; visibility:hidden; } }
+
+    @media (prefers-reduced-motion: reduce){
+      #intro{ display: none; }
+    }
+
+    /* -----------------------------
+       NAVBAR
+    ------------------------------ */
+    .navbar.is-project{
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255,255,255,0.86);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .navbar.is-project .navbar-item,
+    .navbar.is-project .navbar-link{
+      font-weight: 800;
+      color: var(--text);
+      background: transparent;
+    }
+    .navbar.is-project .navbar-item:hover,
+    .navbar.is-project .navbar-link:hover{
+      color: var(--accent);
+      background: transparent;
+    }
+
+    .navbar.is-project .navbar-burger span{
+      background: var(--text);
+    }
+
+    .brand-mark{
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      box-shadow: 0 0 16px rgba(37,99,235,0.25);
+      display: inline-block;
+      margin-right: 10px;
+      transform: translateY(1px);
+    }
+
+    /* Active link */
+    .navbar.is-project .navbar-item.is-active-link{
+      color: var(--accent);
+      background: rgba(37,99,235,0.08);
+      border-radius: 999px;
+    }
+
+    /* Keep spacing nice on desktop */
+    .navbar-end .navbar-item{
+      margin: 6px 4px;
+      border-radius: 999px;
+    }
+
+    /* -----------------------------
+       PAGE STYLES
+    ------------------------------ */
+    .container.is-max-desktop{ max-width: 980px; }
+
+    .publication-title{
+      font-family: "Google Sans", "Noto Sans", sans-serif;
+      font-weight: 950;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      margin-top: 18px;
+    }
+
+    .subtitle-ish{
+      color: var(--muted);
+      font-size: 1.05rem;
+      margin-top: 10px;
+    }
+
+    .author-line a{
+      color: var(--text);
+      text-decoration: none;
+      border-bottom: 1px solid rgba(37,99,235,0.25);
+    }
+    .author-line a:hover{
+      color: var(--accent);
+      border-bottom-color: rgba(37,99,235,0.6);
+    }
+
+    .pill-row{
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+      justify-content:center;
+      margin-top: 18px;
+    }
+    .pill{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--text);
+      text-decoration:none;
+      font-weight: 900;
+      transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+      box-shadow: 0 6px 18px rgba(2,6,23,0.06);
+    }
+    .pill:hover{
+      transform: translateY(-1px);
+      border-color: rgba(37,99,235,0.25);
+      box-shadow: 0 10px 28px rgba(2,6,23,0.10);
+    }
+    .pill .dot{
+      width: 10px; height: 10px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+    }
+
+    .panelish{
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: var(--shadow);
+    }
+
+    .section-title{
+      font-family: "Google Sans", "Noto Sans", sans-serif;
+      font-weight: 950;
+      letter-spacing: -0.02em;
+    }
+
+    .sub-section-title{
+      font-family: "Google Sans", "Noto Sans", sans-serif;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin-top: 1.25rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .content p, .content li{ color: var(--muted); }
+    .content strong{ color: var(--text); }
+
+    .mini-note{ color: var(--muted2); font-size: 0.95rem; }
+
+    .tag.is-soft{
+      background: rgba(37,99,235,0.10);
+      color: rgba(37,99,235,0.95);
+      border: 1px solid rgba(37,99,235,0.18);
+      font-weight: 900;
+    }
+
+    video, img{
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: #fff;
+    }
+
+    .figure-block{
+      margin-top: 1rem;
+    }
+    .figure-caption{
+      color: var(--muted2);
+      font-size: 0.92rem;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    .footer{
+      border-top: 1px solid var(--line);
+      background: #fff;
+    }
+
+    /* -----------------------------
+       ADDITIONS: news, stats, tables, bibtex, authors
+    ------------------------------ */
+    .tag.is-venue{
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      font-weight: 900;
+      border: none;
+    }
+    .pill.is-primary-pill{
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      border-color: transparent;
+    }
+    .pill.is-primary-pill .dot{ background: #fff; }
+    .pill.is-primary-pill:hover{ color: #fff; }
+
+    .news-list{ list-style: none; margin: 0; padding: 0; }
+    .news-item{
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+      padding: 14px 4px;
+      border-top: 1px solid var(--line);
+    }
+    .news-item:first-child{ border-top: none; }
+    .news-date{
+      flex: 0 0 122px;
+      font-weight: 900;
+      font-size: 0.88rem;
+      color: var(--accent);
+      background: rgba(37,99,235,0.08);
+      border: 1px solid rgba(37,99,235,0.16);
+      border-radius: 999px;
+      padding: 5px 10px;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .news-body{ color: var(--muted); line-height: 1.5; }
+    .news-body strong{ color: var(--text); }
+    .news-body a{ font-weight: 700; }
+    .news-when{
+      display: inline-block;
+      margin-top: 4px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .stat-row{
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 1.1rem 0 0.4rem;
+    }
+    .stat{
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px 12px;
+      text-align: center;
+      background: var(--panel);
+    }
+    .stat .big{
+      font-family: "Google Sans", "Noto Sans", sans-serif;
+      font-weight: 900;
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      line-height: 1.2;
+    }
+    .stat .lbl{ color: var(--muted); font-size: 0.9rem; margin-top: 4px; line-height: 1.35; }
+
+    .steps3{
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 1rem 0 0.4rem;
+    }
+    .step-card{
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px 16px;
+      background: var(--panel);
+    }
+    .step-card .n{
+      display: inline-grid;
+      place-items: center;
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      font-weight: 900;
+      font-size: 0.85rem;
+      margin-right: 8px;
+    }
+    .step-card h4{
+      font-family: "Google Sans", "Noto Sans", sans-serif;
+      font-weight: 800;
+      font-size: 1.02rem;
+      margin: 0 0 6px !important;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+    }
+    .step-card p{ font-size: 0.93rem; margin: 0 !important; line-height: 1.5; }
+
+    .fig-narrow{ max-width: 700px; margin-left: auto; margin-right: auto; }
+    .fig-mid{ max-width: 820px; margin-left: auto; margin-right: auto; }
+    .figure-block img{ padding: 10px; }
+
+    .table-wrap{ overflow-x: auto; margin-top: 0.9rem; }
+    table.rtable{
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.93rem;
+      border-top: 2px solid var(--text);
+      border-bottom: 2px solid var(--text);
+      background: #fff;
+    }
+    .content table.rtable thead th,
+    .content table.rtable tbody td{
+      padding: 7px 10px;
+      text-align: center;
+      vertical-align: middle;
+      border: none;
+      border-bottom: 1px solid var(--line);
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .content table.rtable thead th{
+      border-bottom: 1px solid var(--text);
+      font-weight: 800;
+      vertical-align: bottom;
+    }
+    /* group headers (colspan) get a short rule under them, like booktabs \cmidrule */
+    .content table.rtable thead th[colspan]{
+      border-bottom: none;
+      padding-bottom: 3px;
+      background-image: linear-gradient(var(--text), var(--text));
+      background-size: calc(100% - 14px) 1px;
+      background-position: center bottom;
+      background-repeat: no-repeat;
+    }
+    .content table.rtable thead th.l,
+    .content table.rtable tbody td.l{ text-align: left; }
+    .content table.rtable tbody td.wrap{ white-space: normal; }
+    .content table.rtable tr.ours td{ background: rgba(37,99,235,0.07); font-weight: 800; }
+    .content table.rtable tr.grp td{
+      text-align: left;
+      font-weight: 800;
+      font-size: 0.82rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted2);
+      background: var(--panel);
+    }
+    .content table.rtable tbody td.bad{ color: #c8413b; }
+    .content table.rtable tbody td.ok{ color: #15803d; font-weight: 900; }
+    .content table.rtable tbody td.no{ color: #c8413b; font-weight: 900; }
+    .table-caption{ color: var(--muted2); font-size: 0.92rem; margin-top: 8px; text-align: center; }
+
+    .takeaway{
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-left: 3px solid var(--accent);
+      background: rgba(37,99,235,0.06);
+      border-radius: 0 10px 10px 0;
+      color: var(--text) !important;
+      font-weight: 700;
+    }
+
+    .author-grid{
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      margin-top: 18px;
+    }
+    .author-card{
+      text-align: center;
+      padding: 22px 14px 18px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #fff;
+      transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+      text-decoration: none;
+      display: block;
+    }
+    .author-card:hover{
+      transform: translateY(-2px);
+      border-color: rgba(37,99,235,0.25);
+      box-shadow: 0 10px 28px rgba(2,6,23,0.10);
+    }
+    .author-card img{
+      width: 148px; height: 148px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid #fff;
+      box-shadow: 0 0 0 2px rgba(37,99,235,0.35), 0 10px 24px rgba(2,6,23,0.12);
+      display: block;
+      margin: 0 auto 14px;
+    }
+    .author-card .name{
+      font-family: "Google Sans", "Noto Sans", sans-serif;
+      font-weight: 800;
+      font-size: 1.12rem;
+      color: var(--text);
+    }
+    .author-card .aff{ color: var(--muted); font-size: 0.9rem; margin-top: 4px; line-height: 1.4; }
+
+    /* nicer spacing on mobile */
+    @media (max-width: 768px){
+      .publication-title{ font-size: 2rem !important; }
+      .panelish{ padding: 18px; }
+      section[id]{ scroll-margin-top: 110px; }
+      .stat-row, .steps3, .author-grid{ grid-template-columns: 1fr; }
+      .news-item{ flex-direction: column; gap: 8px; }
+      .news-date{ flex: 0 0 auto; }
+    }
+
+    /* -----------------------------
+       ORDER additions
+    ------------------------------ */
+    .pill.is-soon{
+      cursor: default;
+      color: var(--muted2);
+      background: var(--panel);
+      box-shadow: none;
+    }
+    .pill.is-soon:hover{
+      transform: none;
+      border-color: var(--line);
+      box-shadow: none;
+    }
+    .pill.is-soon .dot{ background: rgba(11,16,32,0.25); }
+    .pill.is-soon .soon{ font-weight: 600; }
+
+    .video-placeholder{
+      aspect-ratio: 16/9;
+      width: 100%;
+      border-radius: 16px;
+      background: radial-gradient(900px 420px at 50% 30%, #0b1530 0%, #020617 70%);
+      display: grid;
+      place-items: center;
+      text-align: center;
+      color: rgba(255,255,255,0.85);
+    }
+    .video-placeholder .play{
+      width: 68px; height: 68px;
+      border-radius: 50%;
+      margin: 0 auto 14px;
+      background: linear-gradient(135deg, #38bdf8, #7c3aed);
+      display: grid; place-items: center;
+      box-shadow: 0 10px 30px rgba(56,189,248,0.35);
+    }
+    .video-placeholder .play svg{ width: 26px; height: 26px; margin-left: 4px; }
+    .video-placeholder .t{
+      font-family: "Google Sans", "Noto Sans", sans-serif;
+      font-weight: 800;
+      font-size: 1.15rem;
+      color: #fff;
+    }
+    .video-placeholder .s{ color: rgba(255,255,255,0.6); font-size: 0.92rem; margin-top: 2px; }
+
+    .author-grid{ grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .author-card{ padding: 20px 10px 16px; }
+    .author-card img{ width: 132px; height: 132px; }
+    .author-card .name{ font-size: 1.05rem; }
+
+    .content table.rtable tr.ctrl td{ background: rgba(200,65,59,0.06); }
+    .content table.rtable tr.ref td{ color: var(--muted); }
+    .pm{ font-size: 0.78em; font-weight: 400; color: var(--muted2); }
+    .content table.rtable.tight thead th, .content table.rtable.tight tbody td{ padding: 7px 6px; font-size: 0.88rem; }
+    .content table.rtable.xtight thead th, .content table.rtable.xtight tbody td{ padding: 6px 3px; font-size: 0.8rem; }
+    .content table.rtable td.sup{ font-size: 0.76rem; color: var(--muted2); font-weight: 400; white-space: normal; min-width: 92px; }
+    .content table.rtable td.avg{ font-weight: 800; }
+    .content table.rtable.xtight .pm{ display: block; line-height: 1.1; font-size: 0.82em; }
+    .content table.rtable.xtight td.sup{ min-width: 84px; }
+    .loss-ce{ color: #2a7f9e; } .loss-mse{ color: #7e57a8; } .loss-rank{ color: #c4551d; }
+
+    @media (max-width: 1023px){
+      .author-grid{ grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 768px){
+      .author-grid{ grid-template-columns: 1fr; }
+      .exec-row .who, .same-clock .who{ flex-basis: 30px; }
+      .exec-row .who .long{ display: none; }
+    }
+  </style>
+
+  <script>
+    function closeIntro(){ document.getElementById("intro")?.remove(); }
+    window.addEventListener("load", () => {
+      setTimeout(closeIntro, 5500);
+    });
+
+    document.addEventListener("DOMContentLoaded", () => {
+      // Burger menu
+      const burger = document.querySelector(".navbar-burger");
+      const menu = document.querySelector("#navMenu");
+      burger?.addEventListener("click", () => {
+        burger.classList.toggle("is-active");
+        menu.classList.toggle("is-active");
+      });
+
+      // Close menu after click (mobile)
+      menu?.querySelectorAll("a.navbar-item").forEach(a => {
+        a.addEventListener("click", () => {
+          burger?.classList.remove("is-active");
+          menu?.classList.remove("is-active");
+        });
+      });
+
+      // Drive the loader: one clock, two executions.
+      // The clock ticks through K = 8 temporal bins; the same bin lights up in
+      // both executions and the read-out shows its target r = (k + 1/2) / K.
+      const intro = document.getElementById("intro");
+      intro?.addEventListener("click", closeIntro);
+      const K = 8;
+      const colors = ["#3b4cc0","#6788ee","#9abbff","#c9d7f0","#edd1c2","#f7a889","#e26952","#b40426"];
+      const rowA = intro?.querySelectorAll(".exec-row.a .bins span") || [];
+      const rowB = intro?.querySelectorAll(".exec-row.b .bins span") || [];
+      const links = intro?.querySelectorAll(".same-clock .links i") || [];
+      const hand = intro?.querySelector(".clock-badge .hand");
+      const read = intro?.querySelector(".clock-read .msg");
+      const START = 1150, TICK = 300;
+      for (let k = 0; k < K; k++){
+        setTimeout(() => {
+          [rowA, rowB].forEach(row => {
+            row.forEach(el => el.classList.remove("now"));
+            row[k]?.style.setProperty("--c", colors[k]);
+            row[k]?.classList.add("on", "now");
+          });
+          links[k]?.style.setProperty("--c", colors[k]);
+          links[k]?.classList.add("on");
+          if (hand) hand.style.transform = `rotate(${(k + 1) * 360 / K}deg)`;
+          if (read) read.innerHTML = `bin <b>${k + 1}</b> of ${K} &nbsp;·&nbsp; target <b>r = ${((k + 0.5) / K).toFixed(2)}</b>`;
+        }, START + k * TICK);
+      }
+      setTimeout(() => {
+        [rowA, rowB].forEach(row => row.forEach(el => el.classList.remove("now")));
+        if (read) read.innerHTML = `<b>same clock = same label</b>, no step names needed`;
+      }, START + K * TICK + 150);
+
+      // Active nav (scroll-position logic; robust)
+      const navbar = document.querySelector(".navbar.is-project");
+      const navHeight = () => (navbar?.offsetHeight || 72);
+
+      const navLinks = new Map();
+      document.querySelectorAll("[data-nav]").forEach(a => {
+        navLinks.set(a.getAttribute("data-nav"), a);
+      });
+
+      const sectionIds = ["top","news","overview","method","experiments","authors"];
+      const sections = sectionIds.map(id => document.getElementById(id)).filter(Boolean);
+
+      function setActive(id){
+        document.querySelectorAll(".navbar-item.is-active-link")
+          .forEach(x => x.classList.remove("is-active-link"));
+        const link = navLinks.get(id);
+        if(link) link.classList.add("is-active-link");
+      }
+
+      function onScroll(){
+        const y = window.scrollY + navHeight() + 16;
+        let current = sections[0]?.id || "top";
+        for(const s of sections){
+          if (s.offsetTop <= y) current = s.id;
+          else break;
+        }
+        setActive(current);
+      }
+
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("resize", onScroll);
+      onScroll();
+    });
+  </script>
+</head>
+
+<body>
+
+  <!-- Intro / clock-style loader (click anywhere to skip) -->
+  <div id="intro">
+    <div class="clock-card">
+      <div class="clock-head">
+        <div class="clock-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="12" cy="12" r="8.5" stroke="#fff" stroke-width="2"/>
+            <path class="hand" d="M12 12V6.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="12" r="1.3" fill="#fff"/>
+          </svg>
+        </div>
+        <div>
+          <div class="clock-title">ORDER</div>
+          <div class="clock-sub">The Clock Is the Label</div>
+        </div>
+      </div>
+
+      <div class="exec-row a">
+        <div class="who">A<span class="long"> · execution</span></div>
+        <div class="bins"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      </div>
+      <div class="same-clock" aria-hidden="true">
+        <div class="who"></div>
+        <div class="links"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="exec-row b">
+        <div class="who">B<span class="long"> · execution</span></div>
+        <div class="bins"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      </div>
+
+      <div class="clock-read"><span class="msg">Two executions of the same task, one clock</span><span class="caret"></span></div>
+    </div>
+  </div>
+
+  <!-- Navbar -->
+  <nav class="navbar is-project" role="navigation" aria-label="main navigation">
+    <div class="container is-max-desktop">
+      <div class="navbar-brand">
+        <a class="navbar-item" href="#top" data-nav="top">
+          <span class="brand-mark"></span>
+          ORDER
+        </a>
+
+        <a role="button" class="navbar-burger" aria-label="menu" aria-expanded="false" data-target="navMenu">
+          <span aria-hidden="true"></span>
+          <span aria-hidden="true"></span>
+          <span aria-hidden="true"></span>
+        </a>
+      </div>
+
+      <div id="navMenu" class="navbar-menu">
+        <div class="navbar-end">
+          <a class="navbar-item" href="#news" data-nav="news">News</a>
+          <a class="navbar-item" href="#overview" data-nav="overview">Overview</a>
+          <a class="navbar-item" href="#method" data-nav="method">Method</a>
+          <a class="navbar-item" href="#experiments" data-nav="experiments">Experiments</a>
+          <a class="navbar-item" href="#authors" data-nav="authors">Authors</a>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- HERO / TOP -->
+  <section id="top" class="section" style="padding-top: 26px;">
+    <div class="container is-max-desktop">
+      <div class="has-text-centered">
+        <div class="tags is-centered">
+          <span class="tag is-light" style="border:1px solid var(--line); font-weight:800;">Procedural Video Understanding</span>
+          <span class="tag is-light" style="border:1px solid var(--line); font-weight:800;">Relative Time as Supervision</span>
+          <span class="tag is-light" style="border:1px solid var(--line); font-weight:800;">Encoder Post-Training</span>
+        </div>
+
+        <h1 class="title is-1 publication-title">
+          The Clock Is the Label: Learning Procedural Representations from Instructional Video
+        </h1>
+
+        <p class="subtitle-ish">
+          Different executions of a task follow similar progressions, so the relative position of a moment in its video is a noisy but free label for which moments correspond. ORDER uses this clock to post-train pretrained visual encoders for procedural understanding, with no step vocabulary, no step labels, and no temporal boundaries.
+        </p>
+
+        <p class="author-line" style="margin-top: 12px;">
+          <a href="https://seminaraluigi.altervista.org/" target="_blank" rel="noopener">Luigi Seminara</a><sup>1,*</sup>,
+          <a href="https://itruonghai.github.io/" target="_blank" rel="noopener">Hai Nguyen-Truong</a><sup>1,*</sup>,
+          <a href="https://antoninofurnari.github.io/" target="_blank" rel="noopener">Antonino Furnari</a><sup>2</sup>,
+          <a href="https://www.khoury.northeastern.edu/people/lorenzo-torresani/" target="_blank" rel="noopener">Lorenzo Torresani</a><sup>1</sup>
+        </p>
+
+        <p class="mini-note" style="margin-top: 6px;">
+          <strong>(1)</strong> Northeastern University &nbsp;•&nbsp; <strong>(2)</strong> University of Catania
+        </p>
+
+        <p class="mini-note" style="margin-top: 4px;">
+          <strong>*</strong> Equal contribution
+        </p>
+
+        <div class="pill-row">
+          <span class="pill is-soon" aria-disabled="true" title="Coming soon"><span class="dot"></span>arXiv <span class="soon">(coming soon)</span></span>
+          <span class="pill is-soon" aria-disabled="true" title="Coming soon"><span class="dot"></span>Code <span class="soon">(coming soon)</span></span>
+          <a class="pill" href="#video"><span class="dot"></span>Video</a>
+        </div>
+      </div>
+
+      <!-- Video -->
+      <div id="video" style="margin-top: 26px;">
+        <div class="panelish">
+          <video controls playsinline preload="metadata" poster="./assets/video_poster.jpg" width="100%" style="display:block; aspect-ratio:16/9; background:#020617;">
+            <source src="./assets/ORDER_how_it_works.mp4" type="video/mp4">
+            Your browser does not support the video tag.
+            <a href="./assets/ORDER_how_it_works.mp4">Download the video</a>.
+          </video>
+          <p class="figure-caption">
+            ORDER in three and a half minutes: the task, how the clock supervises the encoder, and what it changes. The class probabilities and similarities shown for the losses are illustrative.
+          </p>
+        </div>
+      </div>
+
+      <!-- Teaser -->
+      <div style="margin-top: 26px;">
+        <div class="panelish">
+          <img src="./assets/figures/teaser.png" alt="ORDER learns procedural representations using the clock as self-supervision: temporal bins as targets, three losses on a shared encoder, and PCA visualizations of the learned features" width="100%" style="display:block; border:none;">
+          <p class="figure-caption">
+            ORDER learns procedural representations using the clock as self-supervision. <strong>Left:</strong> each video is divided into <em>K</em> temporal bins, which give progress targets without step annotations. <strong>Middle:</strong> a shared encoder and window head are post-trained with one of three losses. <strong>Right:</strong> on two executions of the same task, Kendall's <em>τ</em> between relative time and the best linear projection of the features rises from 0.10 for frozen DINOv3 to 0.74–0.76 for the three variants of ORDER.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- News -->
+  <section id="news" class="section">
+    <div class="container is-max-desktop">
+      <div class="panelish">
+        <h2 class="title is-3 section-title has-text-centered">News</h2>
+        <ul class="news-list">
+          <li class="news-item">
+            <span class="news-date">Dec 2026</span>
+            <div class="news-body">
+              <strong>The project page is online.</strong>
+              A short video explains how ORDER works. The arXiv paper and the code are coming soon.
+            </div>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Overview -->
+  <section id="overview" class="section">
+    <div class="container is-max-desktop">
+      <div class="panelish">
+        <h2 class="title is-3 section-title has-text-centered">Overview</h2>
+        <div class="content">
+          <h3 class="title is-4 sub-section-title">Following a procedure</h3>
+          <p>
+            To assist someone cooking a meal or repairing an appliance, a system must follow <strong>where the person is in the procedure</strong>. This calls for visual representations that solve two complementary problems: they must <strong>distinguish the stages</strong> of an activity even when the scene and objects barely change, and they must <strong>relate corresponding stages</strong> across executions that differ in scene, objects, tools, and pace.
+          </p>
+
+          <h3 class="title is-4 sub-section-title">The usual answer: name the steps</h3>
+          <ul>
+            <li><strong>Appearance invariance</strong> does not by itself separate stages that share the same objects and scene, and <strong>masked prediction</strong> does not specify which moments of different executions should have similar features.</li>
+            <li><strong>Language supervision</strong> supplies procedural structure by mapping narrations onto named steps, or onto relations between them. It works, but only after semantic targets have been constructed and associated with the video.</li>
+          </ul>
+          <p>
+            We ask how much of this benefit can instead be obtained from a relationship already present in the demonstrations: <strong>how much procedural understanding can we learn without naming the steps?</strong>
+          </p>
+
+          <h3 class="title is-4 sub-section-title">Key insight: the clock is a free label</h3>
+          <p>
+            Every window of a video has a relative position in that video, available without assigning an action label or aligning a narration. Independent demonstrations of the same task follow approximately similar progressions, so <strong>relative time is a noisy but inexpensive proxy for which moments correspond</strong>. We call this signal <em>the clock</em>. The target is noisy for any single window, but it applies to every window of every video, so the noise averages out over many demonstrations.
+          </p>
+
+          <div class="stat-row">
+            <div class="stat"><div class="big">43.7 → 64.1</div><div class="lbl">EgoPER step-retrieval mAP, from frozen DINOv3 to ORDER, zero-shot.</div></div>
+            <div class="stat"><div class="big">3 backbones</div><div class="lbl">Image self-supervised, video self-supervised, and vision–language encoders all improve.</div></div>
+            <div class="stat"><div class="big">0.35–0.64 pts</div><div class="lbl">Distance from semantic keystep supervision on COIN and CrossTask, without naming a step.</div></div>
+          </div>
+
+          <p style="margin-top: 1.2rem;"><strong>Contributions</strong></p>
+          <ul>
+            <li><strong>Relative time as supervision for post-training.</strong> ORDER post-trains visual encoders on the relative position of windows in their video, in three variants that need no step vocabulary, step labels, or alignment.</li>
+            <li><strong>Relative time alone improves procedural representations.</strong> Without naming the steps, ORDER improves features for step and next-step retrieval and for downstream procedural tasks, with step-retrieval gains on all three backbones. It comes close to keystep supervision on CrossTask and COIN, with no additional inference module.</li>
+            <li><strong>The temporal target drives the gains.</strong> Shuffling the targets within each video drops every retrieval metric below the frozen backbone. On DINOv3 the three losses perform similarly on every task; on V-JEPA 2.1 and InternViT, ORDER-Rank leads on step retrieval.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Method -->
+  <section id="method" class="section">
+    <div class="container is-max-desktop">
+      <div class="panelish">
+        <h2 class="title is-3 section-title has-text-centered">How ORDER Works</h2>
+        <div class="content">
+          <p>
+            ORDER post-trains a pretrained visual encoder on <strong>46K HowToCaption videos</strong> from about <strong>2,000 tasks</strong>, using only the video frames and their timestamps. Batches combine windows from many demonstrations, so the encoder sees the same targets across changes in appearance and pace. Each window is encoded on its own, without the rest of the video, so its position has to be inferred from what it shows.
+          </p>
+
+          <div class="figure-block fig-narrow">
+            <img src="./assets/figures/method.svg" alt="Overview of ORDER: windows sampled from temporal bins are encoded and pooled by an attention head, then supervised by bin classification, position prediction, or similarity ranking" width="100%" style="display:block;">
+            <p class="figure-caption">
+              Windows sampled from temporal bins are encoded by <em>f<sub>θ</sub></em> and pooled by an attention head <em>g<sub>φ</sub></em> into <strong>z</strong><sub><em>i</em></sub>, which is supervised by one of three objectives.
+            </p>
+          </div>
+
+          <div class="steps3">
+            <div class="step-card">
+              <h4><span class="n">1</span>Read the clock</h4>
+              <p>Each video is divided into <em>K</em> equal temporal bins and one window is sampled per bin. A window from bin <em>k</em> gets the target <em>r<sub>k</sub></em> = (<em>k</em> + ½) / <em>K</em>. <em>K</em> sets the granularity of the supervision, not the number of steps.</p>
+            </div>
+            <div class="step-card">
+              <h4><span class="n">2</span>Encode the window</h4>
+              <p>The encoder gives one feature per second and an attention-pooling head aggregates them into one window representation. The head never sees the bin, or where the window lies in the video.</p>
+            </div>
+            <div class="step-card">
+              <h4><span class="n">3</span>Supervise with time</h4>
+              <p>One of three losses is applied to the window representations: classify the bin, predict the position, or rank similarities by temporal distance.</p>
+            </div>
+          </div>
+          <p class="takeaway">The three variants share the sampling, the encoder, and the pooling head, and differ only in the loss. The head is discarded after training, so ORDER adds no module at inference.</p>
+
+          <h3 class="title is-4 sub-section-title">Three ways to use the clock</h3>
+          <div class="table-wrap">
+            <table class="rtable">
+              <thead>
+                <tr><th class="l">Variant</th><th class="l">Objective</th><th class="l">What it constrains</th><th>Task identities</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="l"><strong class="loss-ce">ORDER-CE</strong></td>
+                  <td class="l wrap">Classify the temporal bin of each window with a cross-entropy loss</td>
+                  <td class="l wrap">Absolute position on one scale of progress shared by all tasks; bins are unordered classes</td>
+                  <td>not used</td>
+                </tr>
+                <tr>
+                  <td class="l"><strong class="loss-mse">ORDER-MSE</strong></td>
+                  <td class="l wrap">Predict the normalized position of the window with a mean squared error</td>
+                  <td class="l wrap">Absolute position on the same shared scale, as a continuous value</td>
+                  <td>not used</td>
+                </tr>
+                <tr>
+                  <td class="l"><strong class="loss-rank">ORDER-Rank</strong></td>
+                  <td class="l wrap">Rank the similarities between windows of the same task by the distance between their targets</td>
+                  <td class="l wrap">Feature similarity as a function of temporal distance, within and across executions</td>
+                  <td class="wrap">only to choose which windows are compared</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-caption">None of the three variants uses captions or step annotations, and task identities are never a model input.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Experiments -->
+  <section id="experiments" class="section">
+    <div class="container is-max-desktop">
+      <div class="panelish">
+        <h2 class="title is-3 section-title has-text-centered">Experiments</h2>
+        <div class="content">
+          <p>
+            We post-train three backbones, pretrained with image self-supervision (<strong>DINOv3</strong> ViT-L/16), video self-supervision (<strong>V-JEPA 2.1</strong> ViT-L), and vision–language learning (<strong>InternViT-300M</strong>), with <em>K</em> = 8 bins. We then freeze the post-trained encoders and compare them with the frozen backbones under identical downstream protocols, using only the backbone features.
+          </p>
+
+          <!-- Retrieval -->
+          <h3 class="title is-4 sub-section-title">Zero-shot step and next-step retrieval</h3>
+          <p>
+            Step retrieval uses each annotated step segment of a test video as a query against the segments of other videos of the same task. Next-step retrieval matches a 16-s causal history to the most similar moment in other videos and predicts the next distinct step after it. Nothing is trained on top of the features. <strong>On EgoPER, mAP increases from 43.7 with frozen features to 61.4–64.1 with the three variants</strong>, and the gains extend to CrossTask and COIN.
+          </p>
+          <div class="table-wrap">
+            <table class="rtable tight">
+              <thead>
+                <tr><th rowspan="2" class="l">Encoder</th><th colspan="3">EgoPER</th><th colspan="3">CrossTask</th><th colspan="3">COIN</th></tr>
+                <tr><th>mAP</th><th>R@1</th><th>Next</th><th>mAP</th><th>R@1</th><th>Next</th><th>mAP</th><th>R@1</th><th>Next</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="l">DINOv3 (frozen)</td><td>43.7<span class="pm"> ± 0.8</span></td><td>69.4<span class="pm"> ± 2.1</span></td><td>36.4<span class="pm"> ± 2.1</span></td><td>37.9<span class="pm"> ± 0.7</span></td><td>53.9<span class="pm"> ± 1.7</span></td><td>28.0<span class="pm"> ± 1.9</span></td><td>49.1<span class="pm"> ± 0.4</span></td><td>56.7<span class="pm"> ± 1.0</span></td><td>44.3<span class="pm"> ± 1.5</span></td></tr>
+                <tr class="ours"><td class="l">ORDER-CE</td><td>64.1<span class="pm"> ± 2.0</span></td><td>86.0<span class="pm"> ± 1.8</span></td><td>44.7<span class="pm"> ± 2.1</span></td><td>43.1<span class="pm"> ± 0.7</span></td><td>61.9<span class="pm"> ± 1.7</span></td><td>30.7<span class="pm"> ± 1.8</span></td><td>52.9<span class="pm"> ± 0.4</span></td><td>61.8<span class="pm"> ± 1.1</span></td><td>45.9<span class="pm"> ± 1.5</span></td></tr>
+                <tr class="ours"><td class="l">ORDER-MSE</td><td>61.4<span class="pm"> ± 1.2</span></td><td>84.4<span class="pm"> ± 1.4</span></td><td>43.3<span class="pm"> ± 2.2</span></td><td>42.9<span class="pm"> ± 0.8</span></td><td>60.7<span class="pm"> ± 1.9</span></td><td>31.0<span class="pm"> ± 2.0</span></td><td>52.6<span class="pm"> ± 0.5</span></td><td>61.5<span class="pm"> ± 1.1</span></td><td>46.3<span class="pm"> ± 1.4</span></td></tr>
+                <tr class="ours"><td class="l">ORDER-Rank</td><td>62.7<span class="pm"> ± 1.6</span></td><td>85.1<span class="pm"> ± 1.5</span></td><td>43.7<span class="pm"> ± 2.0</span></td><td>43.6<span class="pm"> ± 0.7</span></td><td>61.3<span class="pm"> ± 1.7</span></td><td>30.6<span class="pm"> ± 1.8</span></td><td>53.1<span class="pm"> ± 0.5</span></td><td>62.1<span class="pm"> ± 1.0</span></td><td>46.3<span class="pm"> ± 1.4</span></td></tr>
+                <tr class="ctrl"><td class="l">ORDER-CE (shuffled)</td><td>25.9<span class="pm"> ± 0.5</span></td><td>52.6<span class="pm"> ± 2.4</span></td><td>27.9<span class="pm"> ± 2.1</span></td><td>28.1<span class="pm"> ± 0.5</span></td><td>40.5<span class="pm"> ± 1.6</span></td><td>23.9<span class="pm"> ± 1.8</span></td><td>40.9<span class="pm"> ± 0.3</span></td><td>44.0<span class="pm"> ± 1.0</span></td><td>37.7<span class="pm"> ± 1.5</span></td></tr>
+                <tr class="ctrl"><td class="l">ORDER-Rank (shuffled)</td><td>35.8<span class="pm"> ± 0.8</span></td><td>63.9<span class="pm"> ± 1.9</span></td><td>32.1<span class="pm"> ± 2.0</span></td><td>31.0<span class="pm"> ± 0.5</span></td><td>46.2<span class="pm"> ± 1.7</span></td><td>25.8<span class="pm"> ± 1.8</span></td><td>43.4<span class="pm"> ± 0.4</span></td><td>48.6<span class="pm"> ± 1.1</span></td><td>39.9<span class="pm"> ± 1.4</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-caption">Next: next-step accuracy from a 16-s causal history. Shuffled: targets permuted within each video. ORDER rows: mean over three post-training seeds; frozen and shuffled rows: single runs. ±: half-width of the 95% bootstrap interval over test videos and seeds (test videos only for single runs).</p>
+
+          <!-- Shuffled -->
+          <h3 class="title is-4 sub-section-title">The temporal target drives the gains</h3>
+          <p>
+            To test whether the encoder learns from the temporal order of each video, we shuffle the targets within each video: every window receives the target of another window of the same video, so the windows, the loss, and the set of targets stay the same and only their order is lost. <strong>Every retrieval metric on the three datasets drops below frozen DINOv3</strong>; EgoPER step mAP falls from 64.1 to 25.9 for CE and from 62.7 to 35.8 for Rank.
+          </p>
+
+          <!-- Granularity + backbones -->
+          <h3 class="title is-4 sub-section-title">How finely should the clock be read?</h3>
+          <p>
+            We vary the number of bins <em>K</em> for CE and Rank. EgoPER step retrieval <strong>peaks at <em>K</em> = 8 for both losses</strong> and degrades faster with coarser bins than with finer ones.
+          </p>
+          <div class="figure-block fig-narrow">
+            <img src="./assets/figures/granularity.svg" alt="Step retrieval mAP on EgoPER for different numbers of temporal bins K, for ORDER-CE and ORDER-Rank, compared with frozen DINOv3" width="100%" style="display:block;">
+            <p class="figure-caption">Temporal supervision granularity on EgoPER (single seed). The horizontal line shows frozen DINOv3.</p>
+          </div>
+
+          <h3 class="title is-4 sub-section-title">Generalization across backbones and datasets</h3>
+          <p>
+            We post-train all three backbones with the same recipe and data, with all three variants and three post-training seeds each, and evaluate zero-shot step retrieval on EgoPER, CrossTask, and COIN. <strong>Across the 27 backbone–dataset–variant combinations, post-training improves mean step-retrieval mAP in 26 cases, and 25 of them are statistically significant</strong> (the 95% bootstrap confidence interval of the paired difference with the frozen encoder excludes zero).
+          </p>
+          <div class="figure-block">
+            <img src="./assets/figures/backbones_all.svg" alt="Step retrieval mAP on EgoPER, CrossTask and COIN for frozen, ORDER-CE, ORDER-MSE and ORDER-Rank encoders on DINOv3, InternViT-300M and V-JEPA 2.1, with 95% confidence intervals" width="100%" style="display:block;">
+            <p class="figure-caption">Step retrieval mAP (%) across backbones and datasets, <em>K</em> = 8. Bars report the mean over three post-training seeds (a single model for the frozen encoder); whiskers are 95% bootstrap confidence intervals over test videos and post-training seeds (test videos only for the frozen encoder).</p>
+          </div>
+          <ul>
+            <li><strong>EgoPER</strong> shows the largest gains: +17.7 to +20.4 mAP on DINOv3 (43.7 → 61.4–64.1), +5.6 to +15.7 on InternViT-300M (31.6 → 37.2–47.3), and +8.5 to +14.3 on V-JEPA 2.1 (21.0 → 29.5–35.3).</li>
+            <li><strong>CrossTask and COIN</strong> improve as well: on DINOv3 by +5.0 to +5.7 and +3.5 to +4.0 points, and on V-JEPA 2.1 by +1.6 to +4.8 and +0.9 to +3.0. On InternViT-300M the gains range from +0.6 to +3.9 on CrossTask, while on COIN only ORDER-Rank improves significantly (43.4 → 45.9).</li>
+            <li><strong>The strongest variant depends on the backbone.</strong> On DINOv3, ORDER-CE has the highest mAP on EgoPER and ORDER-Rank leads on CrossTask and COIN. On InternViT-300M and V-JEPA 2.1, ORDER-Rank has the highest mAP on all three datasets.</li>
+          </ul>
+
+          <!-- Captions -->
+          <h3 class="title is-4 sub-section-title">Uniform windows or caption clips?</h3>
+          <p>
+            HowToCaption pairs each video with captions aligned to clips, which lets us test two choices of our construction: how windows are defined, and the distance by which ORDER-Rank ranks pairs. <strong>The choice of windows matters more than the choice of distance</strong>: for every distance, uniform windows beat caption clips. Caption clips cover only the narrated part of each video (about 30% of its seconds), while uniform windows tile the whole video in temporal order.
+          </p>
+          <div class="table-wrap fig-narrow">
+            <table class="rtable">
+              <thead>
+                <tr><th rowspan="2" class="l">Windows</th><th colspan="3">Target distance</th></tr>
+                <tr><th>Temporal</th><th>Caption</th><th>Both</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="l">Caption clips (8 s)</td><td>56.1</td><td>60.8</td><td>60.3</td></tr>
+                <tr class="ours"><td class="l">Uniform, <em>K</em> = 8 (25–50 s)</td><td>64.1</td><td>65.2</td><td>66.1</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-caption">EgoPER step-retrieval mAP of ORDER-Rank, single seed per entry.</p>
+
+          <!-- Downstream -->
+          <h3 class="title is-4 sub-section-title">Zero-shot plan selection</h3>
+          <p>
+            WorldPrediction asks models to select, among candidates, the action (world modeling, WM) or the action sequence (procedural planning, PP) that connects given start and goal states. We score each candidate from its features, without training a readout. <strong>All three variants improve over frozen DINOv3 on both tasks</strong>. ORDER-CE and ORDER-Rank reach 63.6 on WM and ORDER-CE reaches 40.2 on PP, which is 6.6 and 2.1 points above the strongest published results in the table.
+          </p>
+          <div class="table-wrap fig-narrow">
+            <table class="rtable tight">
+              <thead>
+                <tr><th class="l">Method</th><th>WM</th><th>PP</th></tr>
+              </thead>
+              <tbody>
+                <tr class="grp"><td colspan="3">Published results: vision–language models and Socratic LLMs</td></tr>
+                <tr class="ref"><td class="l">InternVL2.5 (2B)</td><td>20.0</td><td>21.05</td></tr>
+                <tr class="ref"><td class="l">InternVL2.5 (4B)</td><td>29.8</td><td>27.9</td></tr>
+                <tr class="ref"><td class="l">InternVL2.5 (26B)</td><td>30.2</td><td>30.0</td></tr>
+                <tr class="ref"><td class="l">InternVL2.5 (38B)</td><td>50.3</td><td>31.1</td></tr>
+                <tr class="ref"><td class="l">Qwen2.5-VL (3B)</td><td>21.6</td><td>29.1</td></tr>
+                <tr class="ref"><td class="l">Qwen2.5-VL (7B)</td><td>45.5</td><td>32.5</td></tr>
+                <tr class="ref"><td class="l">Qwen2.5-VL (32B)</td><td>49.0</td><td>33.5</td></tr>
+                <tr class="ref"><td class="l">Qwen2.5-VL (72B)</td><td>57.0</td><td>36.7</td></tr>
+                <tr class="ref"><td class="l">Llama-3.1 (8B)</td><td>48.7</td><td>26.7</td></tr>
+                <tr class="ref"><td class="l">Llama-3.1 (70B)</td><td>49.8</td><td>31.2</td></tr>
+                <tr class="ref"><td class="l">Llama-3.3 (70B)</td><td>52.2</td><td>35.1</td></tr>
+                <tr class="ref"><td class="l">Llama-4 Scout</td><td>52.7</td><td>32.8</td></tr>
+                <tr class="ref"><td class="l">Llama-4 Maverick</td><td>53.6</td><td>34.7</td></tr>
+                <tr class="ref"><td class="l">Qwen2.5 (3B)</td><td>44.0</td><td>25.6</td></tr>
+                <tr class="ref"><td class="l">Qwen2.5 (7B)</td><td>49.1</td><td>28.4</td></tr>
+                <tr class="ref"><td class="l">Qwen2.5 (32B)</td><td>39.2</td><td>29.1</td></tr>
+                <tr class="ref"><td class="l">Qwen2.5 (72B)</td><td>48.5</td><td>30.7</td></tr>
+                <tr class="ref"><td class="l">DeepSeek-R1 (distilled)</td><td>50.8</td><td>28.4</td></tr>
+                <tr class="ref"><td class="l">Gemini-2.0</td><td>55.6</td><td>33.5</td></tr>
+                <tr class="ref"><td class="l">GPT-4o</td><td>52.0</td><td>33.7</td></tr>
+                <tr class="ref"><td class="l">Claude-3.5-Sonnet</td><td>53.3</td><td>38.1</td></tr>
+                <tr class="grp"><td colspan="3">Published results: video diffusion models (WM only)</td></tr>
+                <tr class="ref"><td class="l">I2VGenXL</td><td>26.1</td><td>–</td></tr>
+                <tr class="ref"><td class="l">I2VGenXL + DINOv2</td><td>26.7</td><td>–</td></tr>
+                <tr class="ref"><td class="l">CogVideoX</td><td>30.1</td><td>–</td></tr>
+                <tr class="ref"><td class="l">CogVideoX + DINOv2</td><td>30.5</td><td>–</td></tr>
+                <tr class="grp"><td colspan="3">Published results: procedural planners (PP only)</td></tr>
+                <tr class="ref"><td class="l">MLP</td><td>–</td><td>36.8</td></tr>
+                <tr class="ref"><td class="l">Transformer</td><td>–</td><td>34.2</td></tr>
+                <tr class="ref"><td class="l">PDPP</td><td>–</td><td>34.4</td></tr>
+                <tr class="grp"><td colspan="3">Visual features, no trained readout</td></tr>
+                <tr><td class="l">DINOv3 (frozen)</td><td>57.1</td><td>35.6</td></tr>
+                <tr class="ours"><td class="l">ORDER-CE</td><td>63.6</td><td>40.2</td></tr>
+                <tr class="ours"><td class="l">ORDER-MSE</td><td>61.3</td><td>38.6</td></tr>
+                <tr class="ours"><td class="l">ORDER-Rank</td><td>63.6</td><td>39.9</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-caption">WorldPrediction accuracy (%) on world modeling (WM) and procedural planning (PP). Published results are those reported by the WorldPrediction benchmark. DINOv3 and ORDER rows are zero-shot, with a single post-training seed for ORDER.</p>
+
+          <h3 class="title is-4 sub-section-title">Online action segmentation and mistake detection</h3>
+          <p>
+            Both tasks are solved with a <strong>training-free memory readout</strong> over a causal history of the features, deciding at every frame. For segmentation with an 8-s history, ORDER-CE raises F1@10 from 59.5 to 75.2 and F1@50 from 27.7 to 42.5; ProTAS, trained on EgoPER step labels, remains ahead. For mistake detection, ORDER-Rank raises F1@25 from 33.9 to 37.3, close to the 37.6 of ESTANet trained on frame-wise action labels, which retains a lead at the stricter F1@50 threshold.
+          </p>
+          <div class="figure-block">
+            <img src="./assets/figures/online_transfer.svg" alt="Online action segmentation and online mistake detection on EgoPER for frozen and ORDER encoders, with supervised references" width="100%" style="display:block;">
+            <p class="figure-caption">Online transfer on EgoPER with causal histories of 8 or 16 s. Supervised references are trained on EgoPER labels with frozen DINOv3 features. Error bars are 95% bootstrap intervals; plot scales differ by panel.</p>
+          </div>
+          <div class="table-wrap fig-mid">
+            <table class="rtable tight">
+              <thead>
+                <tr><th class="l">Online action segmentation</th><th>H (s)</th><th>Acc</th><th>Edit</th><th>F1@10</th><th>F1@25</th><th>F1@50</th></tr>
+              </thead>
+              <tbody>
+                <tr class="ref"><td class="l">ProTAS (supervised)</td><td>–</td><td>77.1<span class="pm"> ± 1.5</span></td><td>84.7<span class="pm"> ± 2.7</span></td><td>86.6<span class="pm"> ± 2.6</span></td><td>83.8<span class="pm"> ± 2.8</span></td><td>68.6<span class="pm"> ± 3.4</span></td></tr>
+                <tr><td class="l">DINOv3 (frozen)</td><td>8</td><td>57.7<span class="pm"> ± 2.3</span></td><td>55.8<span class="pm"> ± 3.3</span></td><td>59.5<span class="pm"> ± 2.9</span></td><td>51.4<span class="pm"> ± 3.3</span></td><td>27.7<span class="pm"> ± 2.8</span></td></tr>
+                <tr class="ours"><td class="l">ORDER-CE</td><td>8</td><td>66.8<span class="pm"> ± 1.8</span></td><td>70.5<span class="pm"> ± 2.6</span></td><td>75.2<span class="pm"> ± 2.4</span></td><td>68.6<span class="pm"> ± 2.5</span></td><td>42.5<span class="pm"> ± 3.0</span></td></tr>
+                <tr class="ours"><td class="l">ORDER-MSE</td><td>8</td><td>65.9<span class="pm"> ± 1.8</span></td><td>69.1<span class="pm"> ± 2.9</span></td><td>73.1<span class="pm"> ± 2.6</span></td><td>66.4<span class="pm"> ± 2.6</span></td><td>41.7<span class="pm"> ± 3.5</span></td></tr>
+                <tr class="ours"><td class="l">ORDER-Rank</td><td>8</td><td>66.6<span class="pm"> ± 1.9</span></td><td>69.4<span class="pm"> ± 2.7</span></td><td>73.8<span class="pm"> ± 2.4</span></td><td>67.6<span class="pm"> ± 2.7</span></td><td>42.5<span class="pm"> ± 3.2</span></td></tr>
+                <tr><td class="l">DINOv3 (frozen)</td><td>16</td><td>53.6<span class="pm"> ± 2.8</span></td><td>60.3<span class="pm"> ± 3.3</span></td><td>60.2<span class="pm"> ± 3.0</span></td><td>51.1<span class="pm"> ± 3.4</span></td><td>28.6<span class="pm"> ± 3.3</span></td></tr>
+                <tr class="ours"><td class="l">ORDER-CE</td><td>16</td><td>62.0<span class="pm"> ± 2.3</span></td><td>70.0<span class="pm"> ± 3.6</span></td><td>72.3<span class="pm"> ± 2.8</span></td><td>63.0<span class="pm"> ± 3.0</span></td><td>39.8<span class="pm"> ± 2.8</span></td></tr>
+                <tr class="ours"><td class="l">ORDER-MSE</td><td>16</td><td>61.0<span class="pm"> ± 2.0</span></td><td>68.2<span class="pm"> ± 2.8</span></td><td>70.2<span class="pm"> ± 2.5</span></td><td>61.0<span class="pm"> ± 2.7</span></td><td>38.1<span class="pm"> ± 3.0</span></td></tr>
+                <tr class="ours"><td class="l">ORDER-Rank</td><td>16</td><td>61.8<span class="pm"> ± 2.2</span></td><td>70.9<span class="pm"> ± 3.0</span></td><td>71.8<span class="pm"> ± 2.6</span></td><td>63.3<span class="pm"> ± 2.9</span></td><td>38.7<span class="pm"> ± 3.4</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-wrap fig-mid" style="margin-top: 1.1rem;">
+            <table class="rtable tight">
+              <thead>
+                <tr><th class="l">Online mistake detection</th><th>H (s)</th><th>F1@10</th><th>F1@25</th><th>F1@50</th></tr>
+              </thead>
+              <tbody>
+                <tr class="ref"><td class="l">ESTANet (supervised)</td><td>–</td><td>45.9<span class="pm"> ± 1.8</span></td><td>37.6<span class="pm"> ± 1.9</span></td><td>22.7<span class="pm"> ± 1.8</span></td></tr>
+                <tr><td class="l">DINOv3 (frozen)</td><td>8</td><td>44.5<span class="pm"> ± 2.1</span></td><td>33.9<span class="pm"> ± 2.1</span></td><td>15.4<span class="pm"> ± 2.1</span></td></tr>
+                <tr class="ours"><td class="l">ORDER-CE</td><td>8</td><td>47.8<span class="pm"> ± 1.9</span></td><td>37.4<span class="pm"> ± 2.3</span></td><td>16.7<span class="pm"> ± 1.8</span></td></tr>
+                <tr class="ours"><td class="l">ORDER-MSE</td><td>8</td><td>45.7<span class="pm"> ± 1.9</span></td><td>37.1<span class="pm"> ± 2.0</span></td><td>16.5<span class="pm"> ± 1.8</span></td></tr>
+                <tr class="ours"><td class="l">ORDER-Rank</td><td>8</td><td>46.5<span class="pm"> ± 1.9</span></td><td>37.3<span class="pm"> ± 2.3</span></td><td>17.8<span class="pm"> ± 1.8</span></td></tr>
+                <tr><td class="l">DINOv3 (frozen)</td><td>16</td><td>44.5<span class="pm"> ± 2.0</span></td><td>35.2<span class="pm"> ± 2.1</span></td><td>16.5<span class="pm"> ± 2.1</span></td></tr>
+                <tr class="ours"><td class="l">ORDER-CE</td><td>16</td><td>46.4<span class="pm"> ± 2.0</span></td><td>36.4<span class="pm"> ± 2.1</span></td><td>16.8<span class="pm"> ± 2.0</span></td></tr>
+                <tr class="ours"><td class="l">ORDER-MSE</td><td>16</td><td>46.2<span class="pm"> ± 2.0</span></td><td>35.9<span class="pm"> ± 1.8</span></td><td>16.8<span class="pm"> ± 1.9</span></td></tr>
+                <tr class="ours"><td class="l">ORDER-Rank</td><td>16</td><td>46.7<span class="pm"> ± 2.2</span></td><td>36.8<span class="pm"> ± 1.9</span></td><td>18.0<span class="pm"> ± 2.0</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-caption">EgoPER, DINOv3 features, causal history of H seconds. Frozen and ORDER rows use a training-free memory readout; ProTAS and ESTANet are trained on EgoPER labels with frozen DINOv3 features (three training seeds). ORDER rows: mean over three post-training seeds. ±: half-width of the 95% bootstrap confidence interval over test videos and seeds (test videos only for frozen features).</p>
+
+          <h3 class="title is-4 sub-section-title">Transfer to an unseen domain</h3>
+          <p>
+            IKEA-ASM tests transfer to furniture assembly, a domain absent from our training corpus. With all the labeled training videos for the linear classifier, ORDER-Rank raises phase accuracy from 27.0 to 38.3 and label-free retrieval (AP@10) from 24.9 to 29.3. <strong>Without seeing any IKEA-ASM video during post-training, it recovers 82% of the accuracy gain of VAOT</strong>, which trains the same backbone on IKEA-ASM.
+          </p>
+          <div class="table-wrap fig-narrow">
+            <table class="rtable">
+              <thead>
+                <tr><th rowspan="2" class="l">Method</th><th colspan="3">Accuracy, labeled videos</th><th rowspan="2">AP@10</th></tr>
+                <tr><th>10%</th><th>50%</th><th>100%</th></tr>
+              </thead>
+              <tbody>
+                <tr class="grp"><td colspan="5">Trained on IKEA-ASM</td></tr>
+                <tr class="ref"><td class="l">VAOT (ResNet-50)</td><td>33.7</td><td>36.4</td><td>38.6</td><td>31.9</td></tr>
+                <tr class="ref"><td class="l">VAOT (DINOv3)</td><td>34.1</td><td>41.1</td><td>40.7</td><td>34.2</td></tr>
+                <tr class="grp"><td colspan="5">Never trained on IKEA-ASM</td></tr>
+                <tr><td class="l">DINOv3 (frozen)</td><td>22.9</td><td>30.5</td><td>27.0</td><td>24.9</td></tr>
+                <tr class="ours"><td class="l">ORDER-CE</td><td>29.3</td><td>38.1</td><td>38.6</td><td>29.1</td></tr>
+                <tr class="ours"><td class="l">ORDER-MSE</td><td>28.6</td><td>39.2</td><td>38.2</td><td>28.5</td></tr>
+                <tr class="ours"><td class="l">ORDER-Rank</td><td>30.2</td><td>38.5</td><td>38.3</td><td>29.3</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-caption">IKEA-ASM phase recognition with a linear SVM, and label-free retrieval. ORDER rows: mean over three post-training seeds.</p>
+
+          <!-- Keystep -->
+          <h3 class="title is-4 sub-section-title">How close does time alone come to naming the steps?</h3>
+          <p>
+            TaskGraph post-trains the encoder with semantic keystep pseudo-labels obtained from narrations. We train it from the same DINOv3 backbone on the same training corpus as ORDER, so the main difference is the supervision: keystep semantics versus position in time. <strong>With time as its only signal, ORDER-Rank comes within 0.64 points of TaskGraph's average on CrossTask and 0.35 on COIN.</strong> Adding caption distances narrows the gap on CrossTask to 0.28 and puts Rank above TaskGraph on COIN. TaskGraph keeps its largest advantage in CrossTask keystep recognition, the task closest to its labels; on keystep forecasting, ORDER-Rank is within 0.4 points of TaskGraph in every setting.
+          </p>
+          <div class="table-wrap">
+            <table class="rtable tight xtight">
+              <thead>
+                <tr><th rowspan="3" class="l">Method</th><th rowspan="3" class="l">Supervision</th><th colspan="7">CrossTask</th><th colspan="7">COIN</th></tr>
+                <tr><th colspan="3">MLP</th><th colspan="3">Transformer</th><th rowspan="2">Avg.</th><th colspan="3">MLP</th><th colspan="3">Transformer</th><th rowspan="2">Avg.</th></tr>
+                <tr><th>SR</th><th>TR</th><th>SF</th><th>SR</th><th>TR</th><th>SF</th><th>SR</th><th>TR</th><th>SF</th><th>SR</th><th>TR</th><th>SF</th></tr>
+              </thead>
+              <tbody>
+                <tr class="grp"><td colspan="16">Previously reported (different backbones and pretraining data)</td></tr>
+                <tr class="ref"><td class="l">TSN</td><td class="l sup">Kinetics labels</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td class="avg">–</td><td>36.5</td><td>–</td><td>–</td><td>–</td><td>73.4</td><td>–</td><td class="avg">–</td></tr>
+                <tr class="ref"><td class="l">ClipBERT</td><td class="l sup">image captions</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td class="avg">–</td><td>30.8</td><td>–</td><td>–</td><td>–</td><td>65.4</td><td>–</td><td class="avg">–</td></tr>
+                <tr class="ref"><td class="l">S3D</td><td class="l sup">ASR</td><td>39.9</td><td>87.4</td><td>20.1</td><td>45.3</td><td>87.8</td><td>21.7</td><td class="avg">50.37</td><td>37.5</td><td>68.5</td><td>19.9</td><td>37.3</td><td>70.2</td><td>28.1</td><td class="avg">43.58</td></tr>
+                <tr class="ref"><td class="l">SlowFast</td><td class="l sup">Kinetics labels</td><td>44.9</td><td>89.7</td><td>23.4</td><td>48.5</td><td>89.8</td><td>24.0</td><td class="avg">53.38</td><td>32.9</td><td>72.4</td><td>23.0</td><td>39.6</td><td>71.6</td><td>25.6</td><td class="avg">44.18</td></tr>
+                <tr class="ref"><td class="l">VideoCLIP</td><td class="l sup">ASR</td><td>51.3</td><td>94.7</td><td>24.2</td><td>60.1</td><td>92.3</td><td>26.0</td><td class="avg">58.10</td><td>39.4</td><td>82.9</td><td>30.0</td><td>51.2</td><td>72.5</td><td>34.6</td><td class="avg">51.77</td></tr>
+                <tr class="ref"><td class="l">TimeSformer</td><td class="l sup">Kinetics labels</td><td>55.5</td><td>95.0</td><td>25.9</td><td>60.9</td><td>93.8</td><td>27.1</td><td class="avg">59.70</td><td>48.3</td><td>87.0</td><td>32.7</td><td>54.6</td><td>88.9</td><td>38.2</td><td class="avg">58.28</td></tr>
+                <tr class="ref"><td class="l">DistantSup.</td><td class="l sup">ASR + steps</td><td>58.4</td><td>96.1</td><td>28.3</td><td>64.2</td><td>95.2</td><td>29.7</td><td class="avg">61.98</td><td>54.1</td><td>88.2</td><td>35.5</td><td>57.0</td><td>90.0</td><td>39.4</td><td class="avg">60.70</td></tr>
+                <tr class="ref"><td class="l">TaskGraph</td><td class="l sup">ASR + steps + graph</td><td>59.5</td><td>97.1</td><td>29.5</td><td>64.5</td><td>96.0</td><td>30.2</td><td class="avg">62.80</td><td>55.2</td><td>89.4</td><td>36.3</td><td>57.2</td><td>90.5</td><td>40.2</td><td class="avg">61.47</td></tr>
+                <tr class="grp"><td colspan="16">DINOv3 backbone, frozen or post-trained on the same videos</td></tr>
+                <tr><td class="l">DINOv3 (frozen)</td><td class="l sup">–</td><td>52.5<span class="pm"> ±.2</span></td><td>90.4<span class="pm"> ±.5</span></td><td>26.2<span class="pm"> ±.6</span></td><td>58.4<span class="pm"> ±.3</span></td><td>91.4<span class="pm"> ±.2</span></td><td>26.4<span class="pm"> ±.6</span></td><td class="avg">57.53<span class="pm"> ±.25</span></td><td>54.9<span class="pm"> ±.2</span></td><td>89.5<span class="pm"> ±.1</span></td><td>34.0<span class="pm"> ±.0</span></td><td>55.7<span class="pm"> ±.1</span></td><td>87.9<span class="pm"> ±.1</span></td><td>33.3<span class="pm"> ±.1</span></td><td class="avg">59.21<span class="pm"> ±.02</span></td></tr>
+                <tr class="ref"><td class="l">TaskGraph objective</td><td class="l sup">ASR + steps + graph</td><td>59.6<span class="pm"> ±.2</span></td><td>93.9<span class="pm"> ±.2</span></td><td>27.1<span class="pm"> ±.1</span></td><td>66.3<span class="pm"> ±.2</span></td><td>95.2<span class="pm"> ±.2</span></td><td>27.7<span class="pm"> ±.6</span></td><td class="avg">61.63<span class="pm"> ±.16</span></td><td>59.5<span class="pm"> ±.0</span></td><td>92.1<span class="pm"> ±.2</span></td><td>35.0<span class="pm"> ±.2</span></td><td>60.9<span class="pm"> ±.2</span></td><td>90.7<span class="pm"> ±.3</span></td><td>34.3<span class="pm"> ±.4</span></td><td class="avg">62.09<span class="pm"> ±.14</span></td></tr>
+                <tr class="ours"><td class="l">ORDER-CE</td><td class="l sup">time</td><td>58.1<span class="pm"> ±.2</span></td><td>92.7<span class="pm"> ±.2</span></td><td>27.2<span class="pm"> ±.2</span></td><td>63.8<span class="pm"> ±.5</span></td><td>93.9<span class="pm"> ±.9</span></td><td>27.6<span class="pm"> ±.2</span></td><td class="avg">60.56<span class="pm"> ±.25</span></td><td>59.3<span class="pm"> ±.3</span></td><td>91.0<span class="pm"> ±.1</span></td><td>34.7<span class="pm"> ±.1</span></td><td>60.2<span class="pm"> ±.6</span></td><td>90.2<span class="pm"> ±.2</span></td><td>34.4<span class="pm"> ±.2</span></td><td class="avg">61.62<span class="pm"> ±.15</span></td></tr>
+                <tr class="ours"><td class="l">ORDER-MSE</td><td class="l sup">time</td><td>56.7<span class="pm"> ±.5</span></td><td>92.7<span class="pm"> ±.6</span></td><td>26.7<span class="pm"> ±.2</span></td><td>62.8<span class="pm"> ±.4</span></td><td>94.4<span class="pm"> ±.5</span></td><td>27.6<span class="pm"> ±.7</span></td><td class="avg">60.13<span class="pm"> ±.19</span></td><td>58.4<span class="pm"> ±.3</span></td><td>90.3<span class="pm"> ±.3</span></td><td>34.6<span class="pm"> ±.2</span></td><td>59.7<span class="pm"> ±.4</span></td><td>89.8<span class="pm"> ±.0</span></td><td>33.7<span class="pm"> ±.1</span></td><td class="avg">61.10<span class="pm"> ±.10</span></td></tr>
+                <tr class="ours"><td class="l">ORDER-Rank</td><td class="l sup">time</td><td>58.6<span class="pm"> ±.5</span></td><td>93.6<span class="pm"> ±.0</span></td><td>27.2<span class="pm"> ±.3</span></td><td>64.3<span class="pm"> ±.2</span></td><td>94.2<span class="pm"> ±1.1</span></td><td>28.1<span class="pm"> ±.2</span></td><td class="avg">60.99<span class="pm"> ±.10</span></td><td>59.5<span class="pm"> ±.4</span></td><td>91.2<span class="pm"> ±.2</span></td><td>34.9<span class="pm"> ±.2</span></td><td>60.3<span class="pm"> ±.3</span></td><td>90.5<span class="pm"> ±.6</span></td><td>34.0<span class="pm"> ±.4</span></td><td class="avg">61.74<span class="pm"> ±.13</span></td></tr>
+                <tr class="ours"><td class="l">ORDER-Rank + captions</td><td class="l sup">time + captions</td><td>58.6<span class="pm"> ±.2</span></td><td>94.1<span class="pm"> ±.4</span></td><td>27.6<span class="pm"> ±.3</span></td><td>65.3<span class="pm"> ±.4</span></td><td>94.6<span class="pm"> ±.6</span></td><td>27.9<span class="pm"> ±.2</span></td><td class="avg">61.35<span class="pm"> ±.11</span></td><td>60.2<span class="pm"> ±.2</span></td><td>92.1<span class="pm"> ±.1</span></td><td>34.9<span class="pm"> ±.2</span></td><td>61.2<span class="pm"> ±.1</span></td><td>90.8<span class="pm"> ±.2</span></td><td>34.3<span class="pm"> ±.1</span></td><td class="avg">62.26<span class="pm"> ±.08</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-caption">Recognition and forecasting benchmark on CrossTask and COIN: keystep recognition (SR), task recognition (TR), and keystep forecasting (SF) with an MLP or Transformer head, and the average over the six metrics. Previously reported results use different backbones and pretraining data, so they are not directly comparable with the DINOv3 rows and are given for reference. All rows use backbone features only. DINOv3 rows: single post-training seed, mean ± standard deviation over three downstream-head seeds.</p>
+
+          <!-- Qualitative -->
+          <h3 class="title is-4 sub-section-title">Qualitative example: following a procedure in another execution</h3>
+          <p>
+            Frames of one execution are used as queries to retrieve the most similar frame of another execution of the same task. After post-training, the retrieved frames follow the order of the queries much more closely than with the frozen encoders.
+          </p>
+          <div class="figure-block">
+            <img src="./assets/figures/qualitative.png" alt="Query frames from execution A and the frames retrieved from execution B with frozen and ORDER encoders on three backbones" width="100%" style="display:block;" loading="lazy">
+            <p class="figure-caption">
+              Border colour encodes the relative time of each frame in its own execution; <em>τ</em> is Kendall's rank correlation between query time and retrieved time.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Authors -->
+  <section id="authors" class="section">
+    <div class="container is-max-desktop">
+      <div class="panelish">
+        <h2 class="title is-3 section-title has-text-centered">Authors</h2>
+        <div class="author-grid">
+          <a class="author-card" href="https://seminaraluigi.altervista.org/" target="_blank" rel="noopener">
+            <img src="./assets/authors/luigi-seminara.jpg" alt="Luigi Seminara" width="132" height="132" loading="lazy">
+            <div class="name">Luigi Seminara<sup>*</sup></div>
+            <div class="aff">Northeastern University</div>
+          </a>
+          <a class="author-card" href="https://itruonghai.github.io/" target="_blank" rel="noopener">
+            <img src="./assets/authors/hai-nguyen-truong.jpg" alt="Hai Nguyen-Truong" width="132" height="132" loading="lazy">
+            <div class="name">Hai Nguyen-Truong<sup>*</sup></div>
+            <div class="aff">Northeastern University</div>
+          </a>
+          <a class="author-card" href="https://antoninofurnari.github.io/" target="_blank" rel="noopener">
+            <img src="./assets/authors/antonino-furnari.jpg" alt="Antonino Furnari" width="132" height="132" loading="lazy">
+            <div class="name">Antonino Furnari</div>
+            <div class="aff">University of Catania</div>
+          </a>
+          <a class="author-card" href="https://www.khoury.northeastern.edu/people/lorenzo-torresani/" target="_blank" rel="noopener">
+            <img src="./assets/authors/lorenzo-torresani.jpg" alt="Lorenzo Torresani" width="132" height="132" loading="lazy">
+            <div class="name">Lorenzo Torresani</div>
+            <div class="aff">Northeastern University</div>
+          </a>
+        </div>
+        <p class="mini-note has-text-centered" style="margin-top: 12px;"><strong>*</strong> Equal contribution</p>
+
+        <div id="contact" class="has-text-centered" style="margin-top: 20px; color: var(--muted);">
+          <p>
+            For technical questions, please reach out via email:
+            <a href="mailto:l.seminara@northeastern.edu?subject=Inquiry about ORDER">
+              <strong>l.seminara@northeastern.edu</strong>
+            </a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="content has-text-centered">
+      <p class="mini-note">© <span id="year"></span> ORDER — The Clock Is the Label: Learning Procedural Representations from Instructional Video</p>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById("year").textContent = new Date().getFullYear();
+  </script>
+
+</body>
+</html>
