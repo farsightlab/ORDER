@@ -37,6 +37,8 @@
   <meta name="citation_author" content="Furnari, Antonino" />
   <meta name="citation_author" content="Torresani, Lorenzo" />
   <meta name="citation_publication_date" content="2026" />
+  <meta name="citation_arxiv_id" content="2612.04679" />
+  <meta name="citation_pdf_url" content="https://arxiv.org/pdf/2612.04679" />
 
   <!-- Bulma -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css">
@@ -565,6 +567,34 @@
       font-weight: 700;
     }
 
+    .bibtex-wrap{ position: relative; margin-top: 14px; }
+    .bibtex-wrap pre{
+      background: #0b1020;
+      color: #e5e7eb;
+      border-radius: 14px;
+      padding: 20px 22px;
+      font-size: 0.88rem;
+      line-height: 1.6;
+      overflow-x: auto;
+      white-space: pre;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .copy-btn{
+      position: absolute;
+      top: 10px; right: 10px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.10);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.82rem;
+      border-radius: 999px;
+      padding: 6px 14px;
+      cursor: pointer;
+      transition: background .15s ease, border-color .15s ease;
+    }
+    .copy-btn:hover{ background: rgba(255,255,255,0.20); }
+    .copy-btn.copied{ background: #16a34a; border-color: #16a34a; }
+
     .author-grid{
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -746,7 +776,7 @@
         navLinks.set(a.getAttribute("data-nav"), a);
       });
 
-      const sectionIds = ["top","news","overview","method","experiments","authors"];
+      const sectionIds = ["top","news","overview","method","experiments","bibtex","authors"];
       const sections = sectionIds.map(id => document.getElementById(id)).filter(Boolean);
 
       function setActive(id){
@@ -769,6 +799,27 @@
       window.addEventListener("scroll", onScroll, { passive: true });
       window.addEventListener("resize", onScroll);
       onScroll();
+
+      // Copy BibTeX
+      const copyBtn = document.getElementById("copyBib");
+      copyBtn?.addEventListener("click", async () => {
+        const txt = document.getElementById("bibtexCode").textContent.trim() + "\n";
+        try{
+          await navigator.clipboard.writeText(txt);
+        }catch(e){
+          const ta = document.createElement("textarea");
+          ta.value = txt;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+        }
+        copyBtn.textContent = "Copied!";
+        copyBtn.classList.add("copied");
+        setTimeout(() => { copyBtn.textContent = "Copy"; copyBtn.classList.remove("copied"); }, 1600);
+      });
     });
   </script>
 </head>
@@ -831,6 +882,7 @@
           <a class="navbar-item" href="#overview" data-nav="overview">Overview</a>
           <a class="navbar-item" href="#method" data-nav="method">Method</a>
           <a class="navbar-item" href="#experiments" data-nav="experiments">Experiments</a>
+          <a class="navbar-item" href="#bibtex" data-nav="bibtex">BibTeX</a>
           <a class="navbar-item" href="#authors" data-nav="authors">Authors</a>
         </div>
       </div>
@@ -871,9 +923,10 @@
         </p>
 
         <div class="pill-row">
-          <span class="pill is-soon" aria-disabled="true" title="Coming soon"><span class="dot"></span>arXiv <span class="soon">(coming soon)</span></span>
+          <a class="pill is-primary-pill" href="https://arxiv.org/abs/2612.04679" target="_blank" rel="noopener"><span class="dot"></span>arXiv</a>
           <span class="pill is-soon" aria-disabled="true" title="Coming soon"><span class="dot"></span>Code <span class="soon">(coming soon)</span></span>
           <a class="pill" href="#video"><span class="dot"></span>Video</a>
+          <a class="pill" href="#bibtex"><span class="dot"></span>BibTeX</a>
         </div>
       </div>
 
@@ -912,8 +965,15 @@
           <li class="news-item">
             <span class="news-date">Dec 2026</span>
             <div class="news-body">
+              <strong>The paper is on arXiv.</strong>
+              Read it at <a href="https://arxiv.org/abs/2612.04679" target="_blank" rel="noopener">arXiv:2612.04679</a>.
+            </div>
+          </li>
+          <li class="news-item">
+            <span class="news-date">Dec 2026</span>
+            <div class="news-body">
               <strong>The project page is online.</strong>
-              A short video explains how ORDER works. The arXiv paper and the code are coming soon.
+              A short video explains how ORDER works. The code is coming soon.
             </div>
           </li>
         </ul>
@@ -1279,6 +1339,28 @@
               Border colour encodes the relative time of each frame in its own execution; <em>τ</em> is Kendall's rank correlation between query time and retrieved time.
             </p>
           </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BibTeX -->
+  <section id="bibtex" class="section">
+    <div class="container is-max-desktop">
+      <div class="panelish">
+        <h2 class="title is-3 section-title has-text-centered">BibTeX</h2>
+        <p class="has-text-centered" style="color: var(--muted);">If you find ORDER useful, please cite our paper.</p>
+        <div class="bibtex-wrap">
+          <button id="copyBib" class="copy-btn" type="button" aria-label="Copy BibTeX to clipboard">Copy</button>
+<pre><code id="bibtexCode">@misc{seminara2026clocklabellearningprocedural,
+      title={The Clock Is the Label: Learning Procedural Representations from Instructional Video},
+      author={Luigi Seminara and Hai Nguyen-Truong and Antonino Furnari and Lorenzo Torresani},
+      year={2026},
+      eprint={2612.04679},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV},
+      url={https://arxiv.org/abs/2612.04679},
+}</code></pre>
         </div>
       </div>
     </div>
